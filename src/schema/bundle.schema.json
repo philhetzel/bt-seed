@@ -1,0 +1,128 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://example.com/bt-seed/bundle.schema.json",
+  "title": "Braintrust Seed Bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bundleVersion", "generatedAt", "sourceProject", "resources"],
+  "properties": {
+    "bundleVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sourceProject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["input", "id", "name", "orgId"],
+      "properties": {
+        "input": { "type": "string", "minLength": 1 },
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "orgId": { "type": "string", "minLength": 1 }
+      }
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/definitions/monitorChart" },
+          { "$ref": "#/definitions/monitorCustomView" },
+          { "$ref": "#/definitions/traceCustomView" }
+        ]
+      }
+    }
+  },
+  "definitions": {
+    "monitorChart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resourceType", "identity", "parentViewName", "index", "kind"],
+      "properties": {
+        "resourceType": { "const": "monitorChart" },
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["parentViewName", "key"],
+          "properties": {
+            "parentViewName": { "type": "string", "minLength": 1 },
+            "key": { "type": "string", "minLength": 1 }
+          }
+        },
+        "parentViewName": { "type": "string", "minLength": 1 },
+        "index": { "type": "integer", "minimum": 0 },
+        "kind": { "enum": ["custom", "preset"] },
+        "presetId": { "type": "string" },
+        "config": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["title", "definition"],
+          "properties": {
+            "title": { "type": "string", "minLength": 1 },
+            "definition": {},
+            "version": { "type": "string" }
+          }
+        }
+      }
+    },
+    "monitorCustomView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resourceType", "identity", "name", "options", "viewData"],
+      "properties": {
+        "resourceType": { "const": "monitorCustomView" },
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 }
+          }
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "options": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "viewData": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "search": {}
+          }
+        }
+      }
+    },
+    "traceCustomView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resourceType", "identity", "name", "slug", "function_data"],
+      "properties": {
+        "resourceType": { "const": "traceCustomView" },
+        "identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["slug"],
+          "properties": {
+            "slug": { "type": "string", "minLength": 1 }
+          }
+        },
+        "name": { "type": "string", "minLength": 1 },
+        "slug": { "type": "string", "minLength": 1 },
+        "description": {
+          "type": ["string", "null"]
+        },
+        "tags": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "string"
+          }
+        },
+        "function_data": {}
+      }
+    }
+  }
+}
