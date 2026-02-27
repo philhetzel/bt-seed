@@ -34,6 +34,81 @@ program
   .version("0.1.0");
 
 program
+  .command("sync")
+  .description("Export from source and sync into destination (preview by default)")
+  .requiredOption("--source-project <project>", "Source project id or name")
+  .requiredOption("--dest-project <project>", "Destination project id or name")
+  .option("--params <path>", "Params JSON path")
+  .option("--param-scope <scope>", "Param scope: project|explicit", "project")
+  .option(
+    "--monitor-mode <mode>",
+    "Monitor export mode for source extraction: custom-only|full",
+    "custom-only",
+  )
+  .option("--bundle-out <path>", "Optional path to write generated bundle")
+  .option("--apply", "Write changes to destination (default is preview only)")
+  .option("--api-base-url <url>", "Braintrust API base URL", DEFAULT_API_BASE_URL)
+  .action(async (opts) => {
+    const apiClient = makeApiClient(opts.apiBaseUrl);
+    const monitorViewsApi = new MonitorViewsApi(apiClient);
+    const traceViewsApi = new TraceCustomViewsApi(apiClient);
+    const monitorChartsApi = new MonitorChartsApi(monitorViewsApi);
+
+    const [sourceProject, destProject] = await Promise.all([
+      apiClient.resolveProject(opts.sourceProject),
+      apiClient.resolveProject(opts.destProject),
+    ]);
+
+    const [sourceMonitorViews, sourceTraceCustomViews] = await Promise.all([
+      monitorViewsApi.list(sourceProject.id, sourceProject.org_id),
+      traceViewsApi.list(sourceProject.id),
+    ]);
+
+    const bundle = buildBundle({
+      sourceProjectInput: opts.sourceProject,
+      sourceProject,
+      monitorViews: sourceMonitorViews,
+      traceCustomViews: sourceTraceCustomViews,
+      monitorMode: normalizeMonitorMode(opts.monitorMode),
+    });
+
+    const validation = validateBundle(bundle);
+    if (!validation.valid) {
+      throw new Error(`Generated bundle failed validation: ${validation.errors.join("; ")}`);
+    }
+
+    if (opts.bundleOut) {
+      await saveBundle(opts.bundleOut, bundle);
+      console.log(`Wrote generated bundle to ${opts.bundleOut}`);
+    }
+
+    const resources = await materializeBundleResources(bundle, {
+      paramsPath: opts.params,
+      paramScope: normalizeParamScope(opts.paramScope),
+      destProjectInput: opts.destProject,
+      destProject,
+    });
+
+    const result = await applySeed({
+      project: destProject,
+      resources,
+      monitorViewsApi,
+      monitorChartsApi,
+      traceCustomViewsApi: traceViewsApi,
+      dryRun: !opts.apply,
+    });
+
+    console.log(formatActionsTable(result.actions));
+    console.log(
+      `\nSummary: create=${result.summary.create} update=${result.summary.update} skip=${result.summary.skip}`,
+    );
+
+    if (!opts.apply) {
+      console.log("Preview complete. Re-run with --apply to perform writes.");
+    }
+  });
+
+program
   .command("export")
   .description("Export a source project into a seed bundle")
   .requiredOption("--source-project <project>", "Source project id or name")

@@ -45,6 +45,51 @@ Optional API base URL for hybrid/self-hosted deployments:
 
 ## Commands
 
+Default recommended flow remains multi-step:
+
+1. `export`
+2. `validate`
+3. `diff`
+4. `apply`
+
+For convenience, `sync` runs extraction + validation + diff in one command, and only writes when `--apply` is set.
+
+### sync
+
+Export from source and sync into destination in one command.
+
+Preview only (default, no writes):
+
+```bash
+bt-seed sync \
+  --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
+  --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
+  --monitor-mode custom-only \
+  --params ./params.json \
+  --param-scope project
+```
+
+Apply changes (explicit opt-in):
+
+```bash
+bt-seed sync \
+  --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
+  --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
+  --monitor-mode custom-only \
+  --params ./params.json \
+  --param-scope project \
+  --apply
+```
+
+Optional: persist generated bundle for audit/reuse:
+
+```bash
+bt-seed sync \
+  --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
+  --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
+  --bundle-out ./bundle.generated.json
+```
+
 ### export
 
 Export resources from source project into a bundle:
