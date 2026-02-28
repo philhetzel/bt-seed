@@ -47,7 +47,7 @@ describe("chart parameterization", () => {
     expect(charts).toHaveLength(2);
     expect(charts).toMatchObject([
       {
-        identity: { key: "custom:latency:1::agent=agent-b" },
+        identity: { key: "custom:latency-agent-b:1" },
         index: 0,
         config: {
           title: "Latency agent-b",
@@ -55,7 +55,7 @@ describe("chart parameterization", () => {
         },
       },
       {
-        identity: { key: "custom:latency:1::agent=agent-c" },
+        identity: { key: "custom:latency-agent-c:1" },
         index: 1,
         config: {
           title: "Latency agent-c",
@@ -90,6 +90,7 @@ describe("chart parameterization", () => {
 
     const chart = materialized[0];
     expect(chart).toMatchObject({
+      identity: { key: "custom:latency-for-agent-z:1" },
       config: {
         title: "Latency for agent-z",
         definition: {

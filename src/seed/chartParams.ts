@@ -87,7 +87,7 @@ function materializeMonitorChart(
   const mapped = applyAgentMap(rendered.value, chartConfig.agentMap ?? {});
   const hasAgentPlaceholder = containsAgentPlaceholder(mapped);
   if (!hasAgentPlaceholder) {
-    return [mapped];
+    return [withDerivedCustomIdentityKey(mapped)];
   }
 
   const agents = chartConfig.agents ?? [];
@@ -104,18 +104,48 @@ function materializeMonitorChart(
       throw new Error(`Unresolved placeholders: ${unresolved.join(", ")}`);
     }
 
-    return {
-      ...expanded.value,
-      identity: {
-        ...expanded.value.identity,
-        key: toExpandedAgentIdentityKey(chart.identity.key, agent),
-      },
-    };
+    return withDerivedCustomIdentityKey(expanded.value);
   });
 }
 
-function toExpandedAgentIdentityKey(baseKey: string, agent: string): string {
-  return `${baseKey}::agent=${encodeURIComponent(agent)}`;
+function withDerivedCustomIdentityKey(chart: MonitorChartResource): MonitorChartResource {
+  if (chart.kind !== "custom") {
+    return chart;
+  }
+
+  const title = chart.config?.title;
+  if (!title || typeof title !== "string") {
+    return chart;
+  }
+
+  const ordinal = parseOrdinalFromIdentityKey(chart.identity.key);
+  return {
+    ...chart,
+    identity: {
+      ...chart.identity,
+      key: makeCustomIdentityKey(title, ordinal),
+    },
+  };
+}
+
+function parseOrdinalFromIdentityKey(identityKey: string): number {
+  const match = identityKey.match(/:(\d+)$/);
+  if (!match) return 1;
+  const parsed = Number(match[1]);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.floor(parsed);
+}
+
+function makeCustomIdentityKey(title: string, ordinal: number): string {
+  return `custom:${slugify(title)}:${ordinal}`;
+}
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 64);
 }
 
 function containsAgentPlaceholder(input: unknown): boolean {
