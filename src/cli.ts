@@ -27,6 +27,10 @@ import {
   materializeChartParameterizedResources,
   parseChartsParamConfig,
 } from "./seed/chartParams.js";
+import {
+  resolveMonitorViewCollisions,
+  type ViewCollisionMode,
+} from "./seed/viewCollisions.js";
 
 const DEFAULT_API_BASE_URL = "https://api.braintrust.dev";
 
@@ -50,6 +54,8 @@ program
   )
   .option("--bundle-out <path>", "Optional path to write generated bundle")
   .option("--apply", "Write changes to destination (default is preview only)")
+  .option("--on-view-collision <mode>", "View collision mode: fail|suffix", "fail")
+  .option("--view-name-suffix <suffix>", "Suffix used when --on-view-collision=suffix")
   .option("--api-base-url <url>", "Braintrust API base URL", DEFAULT_API_BASE_URL)
   .action(async (opts) => {
     const apiClient = makeApiClient(opts.apiBaseUrl);
@@ -85,11 +91,17 @@ program
       console.log(`Wrote generated bundle to ${opts.bundleOut}`);
     }
 
-    const resources = await materializeBundleResources(bundle, {
+    const materialized = await materializeBundleResources(bundle, {
       paramsPath: opts.params,
       paramScope: normalizeParamScope(opts.paramScope),
       destProjectInput: opts.destProject,
       destProject,
+    });
+    const resources = await resolveMonitorViewCollisions(materialized, {
+      mode: normalizeViewCollisionMode(opts.onViewCollision),
+      suffix: opts.viewNameSuffix,
+      destination: destProject,
+      monitorViewsApi,
     });
 
     const result = await applySeed({
@@ -179,13 +191,15 @@ program
   .requiredOption("--bundle <path>", "Bundle path")
   .option("--params <path>", "Params JSON path")
   .option("--param-scope <scope>", "Param scope: project|explicit", "project")
+  .option("--on-view-collision <mode>", "View collision mode: fail|suffix", "fail")
+  .option("--view-name-suffix <suffix>", "Suffix used when --on-view-collision=suffix")
   .option("--api-base-url <url>", "Braintrust API base URL", DEFAULT_API_BASE_URL)
   .action(async (opts) => {
     const apiClient = makeApiClient(opts.apiBaseUrl);
     const bundle = await loadBundle(opts.bundle);
     const destProject = await apiClient.resolveProject(opts.destProject);
 
-    const resources = await materializeBundleResources(bundle, {
+    const materialized = await materializeBundleResources(bundle, {
       paramsPath: opts.params,
       paramScope: normalizeParamScope(opts.paramScope),
       destProjectInput: opts.destProject,
@@ -194,6 +208,12 @@ program
 
     const monitorViewsApi = new MonitorViewsApi(apiClient);
     const traceViewsApi = new TraceCustomViewsApi(apiClient);
+    const resources = await resolveMonitorViewCollisions(materialized, {
+      mode: normalizeViewCollisionMode(opts.onViewCollision),
+      suffix: opts.viewNameSuffix,
+      destination: destProject,
+      monitorViewsApi,
+    });
 
     const destination = await computeDestinationState(destProject, monitorViewsApi, traceViewsApi);
     const actions = diffResources(resources, destination);
@@ -213,13 +233,15 @@ program
   .option("--params <path>", "Params JSON path")
   .option("--param-scope <scope>", "Param scope: project|explicit", "project")
   .option("--dry-run", "Print actions without writing")
+  .option("--on-view-collision <mode>", "View collision mode: fail|suffix", "fail")
+  .option("--view-name-suffix <suffix>", "Suffix used when --on-view-collision=suffix")
   .option("--api-base-url <url>", "Braintrust API base URL", DEFAULT_API_BASE_URL)
   .action(async (opts) => {
     const apiClient = makeApiClient(opts.apiBaseUrl);
     const bundle = await loadBundle(opts.bundle);
     const destProject = await apiClient.resolveProject(opts.destProject);
 
-    const resources = await materializeBundleResources(bundle, {
+    const materialized = await materializeBundleResources(bundle, {
       paramsPath: opts.params,
       paramScope: normalizeParamScope(opts.paramScope),
       destProjectInput: opts.destProject,
@@ -229,6 +251,12 @@ program
     const monitorViewsApi = new MonitorViewsApi(apiClient);
     const monitorChartsApi = new MonitorChartsApi(monitorViewsApi);
     const traceViewsApi = new TraceCustomViewsApi(apiClient);
+    const resources = await resolveMonitorViewCollisions(materialized, {
+      mode: normalizeViewCollisionMode(opts.onViewCollision),
+      suffix: opts.viewNameSuffix,
+      destination: destProject,
+      monitorViewsApi,
+    });
 
     const result = await applySeed({
       project: destProject,
@@ -283,6 +311,13 @@ function normalizeMonitorMode(value: string): MonitorExportMode {
     return value;
   }
   throw new Error(`Invalid --monitor-mode '${value}'. Use 'custom-only' or 'full'.`);
+}
+
+function normalizeViewCollisionMode(value: string): ViewCollisionMode {
+  if (value === "fail" || value === "suffix") {
+    return value;
+  }
+  throw new Error(`Invalid --on-view-collision '${value}'. Use 'fail' or 'suffix'.`);
 }
 
 async function materializeBundleResources(

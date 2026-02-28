@@ -54,6 +54,11 @@ Default recommended flow remains multi-step:
 
 For convenience, `sync` runs extraction + validation + diff in one command, and only writes when `--apply` is set.
 
+Monitor view collision handling (applies to `sync`, `diff`, `apply`):
+
+- `--on-view-collision fail` (default): fail with actionable error on cross-project monitor view name collisions.
+- `--on-view-collision suffix --view-name-suffix <suffix>`: append suffix to colliding monitor view names and remap chart parent references.
+
 ### sync
 
 Export from source and sync into destination in one command.
@@ -76,6 +81,8 @@ bt-seed sync \
   --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
   --monitor-mode custom-only \
+  --on-view-collision suffix \
+  --view-name-suffix _seed_test_2 \
   --params ./params.json \
   --param-scope project \
   --apply
@@ -123,7 +130,8 @@ bt-seed diff \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
   --bundle ./bundle.json \
   --params ./params.json \
-  --param-scope project
+  --param-scope project \
+  --on-view-collision fail
 ```
 
 ### apply
@@ -135,7 +143,8 @@ bt-seed apply \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
   --bundle ./bundle.json \
   --params ./params.json \
-  --param-scope project
+  --param-scope project \
+  --on-view-collision fail
 ```
 
 Dry run:
