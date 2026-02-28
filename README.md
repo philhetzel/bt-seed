@@ -185,6 +185,38 @@ Top-level params object is used directly:
 
 Strict mode is enabled: any unresolved `${...}` placeholders cause failure.
 
+### `charts` reserved params section
+
+`params.json` may include a reserved `charts` object for monitor-chart parameterization (used by `diff`, `apply`, and `sync`).
+
+Supported fields:
+
+- `agents`: list of destination agent names for `${agent}` fan-out.
+- `agentMap`: optional source->destination string replacement map for legacy hardcoded charts.
+
+Project-scoped example:
+
+```json
+{
+  "project-xyz": {
+    "charts": {
+      "agents": ["agent-b", "agent-c"],
+      "agentMap": {
+        "agent-a": "agent-b",
+        "agent-x": "agent-c"
+      }
+    }
+  }
+}
+```
+
+Behavior:
+
+- Any monitor chart containing `${agent}` is expanded into one chart per `charts.agents` entry.
+- Expansion applies across all chart string fields (for example title, query/filter text, nested config strings).
+- `agentMap` rewrites matching source strings across all chart string fields.
+- Expanded charts get deterministic identity keys and idempotent updates on re-run.
+
 ## Bundle format
 
 Bundle shape is defined in:

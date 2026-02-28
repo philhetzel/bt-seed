@@ -20,10 +20,13 @@ import { applySeed, computeDestinationState, formatActionsTable } from "./seed/a
 import { diffResources, summarizeActions } from "./seed/diff.js";
 import {
   assertNoUnresolvedPlaceholders,
-  renderTemplate,
   resolveParams,
   type ParamScope,
 } from "./seed/template.js";
+import {
+  materializeChartParameterizedResources,
+  parseChartsParamConfig,
+} from "./seed/chartParams.js";
 
 const DEFAULT_API_BASE_URL = "https://api.braintrust.dev";
 
@@ -309,14 +312,14 @@ async function materializeBundleResources(
   };
 
   const mergedParams = { ...scopedParams, ...builtinParams };
-  const rendered = renderTemplate(bundle.resources, mergedParams);
-  assertNoUnresolvedPlaceholders(rendered.value);
-
-  if (rendered.unresolved.length > 0) {
-    throw new Error(`Unresolved placeholders: ${rendered.unresolved.join(", ")}`);
-  }
-
-  return rendered.value;
+  const chartsConfig = parseChartsParamConfig(scopedParams.charts);
+  const materialized = materializeChartParameterizedResources(
+    bundle.resources,
+    mergedParams,
+    chartsConfig,
+  );
+  assertNoUnresolvedPlaceholders(materialized);
+  return materialized;
 }
 
 function resolveParamsWithFallbacks(
