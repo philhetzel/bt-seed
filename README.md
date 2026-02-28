@@ -45,6 +45,58 @@ Optional API base URL for hybrid/self-hosted deployments:
 
 ## Commands
 
+Default recommended flow remains multi-step:
+
+1. `export`
+2. `validate`
+3. `diff`
+4. `apply`
+
+For convenience, `sync` runs extraction + validation + diff in one command, and only writes when `--apply` is set.
+
+Monitor view collision handling (applies to `sync`, `diff`, `apply`):
+
+- `--on-view-collision fail` (default): fail with actionable error on cross-project monitor view name collisions.
+- `--on-view-collision suffix --view-name-suffix <suffix>`: append suffix to colliding monitor view names and remap chart parent references.
+
+### sync
+
+Export from source and sync into destination in one command.
+
+Preview only (default, no writes):
+
+```bash
+bt-seed sync \
+  --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
+  --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
+  --monitor-mode custom-only \
+  --params ./params.json \
+  --param-scope project
+```
+
+Apply changes (explicit opt-in):
+
+```bash
+bt-seed sync \
+  --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
+  --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
+  --monitor-mode custom-only \
+  --on-view-collision suffix \
+  --view-name-suffix _seed_test_2 \
+  --params ./params.json \
+  --param-scope project \
+  --apply
+```
+
+Optional: persist generated bundle for audit/reuse:
+
+```bash
+bt-seed sync \
+  --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
+  --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
+  --bundle-out ./bundle.generated.json
+```
+
 ### export
 
 Export resources from source project into a bundle:
@@ -78,7 +130,8 @@ bt-seed diff \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
   --bundle ./bundle.json \
   --params ./params.json \
-  --param-scope project
+  --param-scope project \
+  --on-view-collision fail
 ```
 
 ### apply
@@ -90,7 +143,8 @@ bt-seed apply \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
   --bundle ./bundle.json \
   --params ./params.json \
-  --param-scope project
+  --param-scope project \
+  --on-view-collision fail
 ```
 
 Dry run:
@@ -139,6 +193,38 @@ Top-level params object is used directly:
 ```
 
 Strict mode is enabled: any unresolved `${...}` placeholders cause failure.
+
+### `charts` reserved params section
+
+`params.json` may include a reserved `charts` object for monitor-chart parameterization (used by `diff`, `apply`, and `sync`).
+
+Supported fields:
+
+- `agents`: list of destination agent names for `${agent}` fan-out.
+- `agentMap`: optional source->destination string replacement map for legacy hardcoded charts.
+
+Project-scoped example:
+
+```json
+{
+  "project-xyz": {
+    "charts": {
+      "agents": ["agent-b", "agent-c"],
+      "agentMap": {
+        "agent-a": "agent-b",
+        "agent-x": "agent-c"
+      }
+    }
+  }
+}
+```
+
+Behavior:
+
+- Any monitor chart containing `${agent}` is expanded into one chart per `charts.agents` entry.
+- Expansion applies across all chart string fields (for example title, query/filter text, nested config strings).
+- `agentMap` rewrites matching source strings across all chart string fields.
+- Expanded charts get deterministic identity keys and idempotent updates on re-run.
 
 ## Bundle format
 
@@ -198,3 +284,8 @@ Current tests cover:
 - templating resolution behavior
 - diff classification behavior
 - custom-only bundle export behavior
+
+## Additional docs
+
+- Operator runbook: `docs/user-guide.md`
+- Developer handoff summary: `docs/handoff-summary.md`
