@@ -284,3 +284,8 @@ Current tests cover:
 - templating resolution behavior
 - diff classification behavior
 - custom-only bundle export behavior
+
+## Additional docs
+
+- Operator runbook: `docs/user-guide.md`
+- Developer handoff summary: `docs/handoff-summary.md`
