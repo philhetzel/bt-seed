@@ -1,5 +1,14 @@
 const PLACEHOLDER_REGEX = /\$\{([a-zA-Z0-9_.-]+)\}/g;
 
+/**
+ * Object keys whose string values contain embedded source code (e.g. inline JS
+ * for Braintrust trace custom views).  These use JavaScript template-literal
+ * syntax (`${var}`) which collides with bt-seed's placeholder syntax, so the
+ * template engine must skip them during rendering *and* the unresolved-placeholder
+ * check.
+ */
+const EMBEDDED_CODE_KEYS: ReadonlySet<string> = new Set(["code"]);
+
 export type ParamScope = "project" | "explicit";
 
 export interface RenderResult<T> {
@@ -66,7 +75,7 @@ function renderValue(
   if (input && typeof input === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(input)) {
-      out[k] = renderValue(v, params, unresolved);
+      out[k] = EMBEDDED_CODE_KEYS.has(k) ? v : renderValue(v, params, unresolved);
     }
     return out;
   }
@@ -117,13 +126,16 @@ function findUnresolvedPlaceholders(input: unknown): string[] {
   return [...found].sort();
 }
 
-function walk(input: unknown, fn: (v: unknown) => void): void {
+function walk(input: unknown, fn: (v: unknown) => void, key?: string): void {
+  if (key !== undefined && EMBEDDED_CODE_KEYS.has(key)) return;
   fn(input);
   if (Array.isArray(input)) {
     input.forEach((item) => walk(item, fn));
     return;
   }
   if (input && typeof input === "object") {
-    Object.values(input).forEach((value) => walk(value, fn));
+    for (const [k, v] of Object.entries(input)) {
+      walk(v, fn, k);
+    }
   }
 }

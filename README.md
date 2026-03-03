@@ -68,10 +68,7 @@ Preview only (default, no writes):
 ```bash
 bt-seed sync \
   --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
-  --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
-  --monitor-mode custom-only \
-  --params ./params.json \
-  --param-scope project
+  --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79
 ```
 
 Apply changes (explicit opt-in):
@@ -80,11 +77,6 @@ Apply changes (explicit opt-in):
 bt-seed sync \
   --source-project 9f4f9b42-0d8e-4f56-a640-9f70faec0d2a \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
-  --monitor-mode custom-only \
-  --on-view-collision suffix \
-  --view-name-suffix _seed_test_2 \
-  --params ./params.json \
-  --param-scope project \
   --apply
 ```
 
@@ -128,10 +120,7 @@ Preview create/update/skip actions on destination:
 ```bash
 bt-seed diff \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
-  --bundle ./bundle.json \
-  --params ./params.json \
-  --param-scope project \
-  --on-view-collision fail
+  --bundle ./bundle.json
 ```
 
 ### apply
@@ -141,10 +130,7 @@ Apply bundle to destination (idempotent upsert behavior):
 ```bash
 bt-seed apply \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
-  --bundle ./bundle.json \
-  --params ./params.json \
-  --param-scope project \
-  --on-view-collision fail
+  --bundle ./bundle.json
 ```
 
 Dry run:
@@ -153,61 +139,92 @@ Dry run:
 bt-seed apply \
   --dest-project 2d5f53b3-a125-4d23-a04f-8baefb9dba79 \
   --bundle ./bundle.json \
-  --params ./params.json \
-  --param-scope project \
   --dry-run
 ```
 
 ## Params and placeholders
 
-Placeholders use `${...}` syntax in bundle fields.
+### Do I need params?
 
-Built-in placeholders always available:
+**Most of the time, no.** If you just want to copy charts and views from one project to another as-is, skip `--params` entirely:
 
-- `${project}` / `${projectId}`: destination project id
-- `${projectName}`: destination project name
-- `${orgId}`: destination org id
+```bash
+bt-seed sync \
+  --source-project <source> \
+  --dest-project <dest> \
+  --apply
+```
 
-### `--param-scope project`
+Built-in placeholders like `${project}` and `${projectName}` (used for project IDs in chart configs) are resolved automatically from `--dest-project`. No params file needed.
 
-`params.json` is keyed by destination project key:
+**You need a params file when:**
+
+1. Your exported bundle contains **custom placeholders** beyond the built-ins — for example, if you manually edited the bundle to use `${team}` or `${env}` in chart definitions.
+2. Your monitor charts reference **agent names** that differ between source and destination projects, and you need to rename or fan-out charts per agent.
+
+If neither applies, you can ignore everything below.
+
+### Built-in placeholders (always available, no params file needed)
+
+These are resolved automatically from the destination project:
+
+| Placeholder | Value |
+|---|---|
+| `${project}` / `${projectId}` | Destination project ID |
+| `${projectName}` | Destination project name |
+| `${orgId}` | Destination org ID |
+
+### Params file basics
+
+When you do need a params file, pass it with `--params`:
+
+```bash
+bt-seed sync \
+  --source-project <source> \
+  --dest-project <dest> \
+  --params ./params.json \
+  --apply
+```
+
+The file format depends on `--param-scope`:
+
+#### `--param-scope project` (default)
+
+The params file is keyed by destination project. This lets you keep params for multiple destinations in one file:
 
 ```json
 {
-  "project-abc": { "agents": ["agent-a", "agent-b"], "team": "alpha" },
-  "project-xyz": { "agents": ["agent-x", "agent-y"], "team": "beta" }
+  "my-staging-project": { "team": "alpha" },
+  "my-prod-project":    { "team": "beta" }
 }
 ```
 
-The CLI tries keys in this order: `--dest-project` raw input, resolved project id, resolved project name.
+The CLI matches the key against your `--dest-project` value. It tries (in order): the raw CLI input, the resolved project ID, and the resolved project name.
 
-### `--param-scope explicit`
+#### `--param-scope explicit`
 
-Top-level params object is used directly:
+The params file is flat — no project key nesting:
 
 ```json
 {
-  "agents": ["agent-a", "agent-b"],
-  "env": "prod"
+  "team": "alpha"
 }
 ```
 
-Strict mode is enabled: any unresolved `${...}` placeholders cause failure.
+### Agent chart parameterization (advanced)
 
-### `charts` reserved params section
+This only applies if your source project has monitor charts that track specific agents, and the destination project uses different agent names.
 
-`params.json` may include a reserved `charts` object for monitor-chart parameterization (used by `diff`, `apply`, and `sync`).
+The params file supports a reserved `charts` section with two fields:
 
-Supported fields:
+- **`agentMap`**: Renames agent strings. Every occurrence of the source name in chart configs is replaced with the destination name.
+- **`agents`**: Fan-out list. If a chart template contains `${agent}`, it is duplicated once per entry, producing one chart per agent.
 
-- `agents`: list of destination agent names for `${agent}` fan-out.
-- `agentMap`: optional source->destination string replacement map for legacy hardcoded charts.
-
-Project-scoped example:
+Example (project-scoped):
 
 ```json
 {
-  "project-xyz": {
+  "my-dest-project": {
     "charts": {
       "agents": ["agent-b", "agent-c"],
       "agentMap": {
@@ -221,10 +238,11 @@ Project-scoped example:
 
 Behavior:
 
-- Any monitor chart containing `${agent}` is expanded into one chart per `charts.agents` entry.
-- Expansion applies across all chart string fields (for example title, query/filter text, nested config strings).
-- `agentMap` rewrites matching source strings across all chart string fields.
+- `agentMap` rewrites matching strings across all chart fields (titles, queries, filters, nested config).
+- Charts containing `${agent}` are expanded into one chart per `charts.agents` entry.
 - Expanded charts get deterministic identity keys and idempotent updates on re-run.
+
+Any unresolved `${...}` placeholders (after built-ins and params are applied) cause the command to fail, so you'll know if you're missing a value.
 
 ## Bundle format
 

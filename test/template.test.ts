@@ -55,6 +55,32 @@ describe("template", () => {
     );
   });
 
+  it("skips embedded code keys during rendering and unresolved checks", () => {
+    const input = {
+      projectId: "${project}",
+      function_data: {
+        data: {
+          code: "items.map((item, i) => `key-${i}`)",
+          type: "inline",
+        },
+      },
+    };
+
+    const rendered = renderTemplate(input, { project: "proj-123" });
+    expect(rendered.unresolved).toEqual([]);
+    expect(rendered.value).toEqual({
+      projectId: "proj-123",
+      function_data: {
+        data: {
+          code: "items.map((item, i) => `key-${i}`)",
+          type: "inline",
+        },
+      },
+    });
+
+    expect(() => assertNoUnresolvedPlaceholders(rendered.value)).not.toThrow();
+  });
+
   it("resolves project-scope params", () => {
     const paramsDoc = {
       "project-abc": { agents: ["x"] },

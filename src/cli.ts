@@ -329,15 +329,13 @@ async function materializeBundleResources(
     destProject: { id: string; name: string; org_id: string };
   },
 ): Promise<SeedResource[]> {
-  const paramsDoc = opts.paramsPath
-    ? (JSON.parse(await readFile(opts.paramsPath, "utf8")) as unknown)
+  const scopedParams = opts.paramsPath
+    ? resolveParamsWithFallbacks(
+        JSON.parse(await readFile(opts.paramsPath, "utf8")) as unknown,
+        opts.paramScope,
+        [opts.destProjectInput, opts.destProject.id, opts.destProject.name],
+      )
     : {};
-
-  const scopedParams = resolveParamsWithFallbacks(paramsDoc, opts.paramScope, [
-    opts.destProjectInput,
-    opts.destProject.id,
-    opts.destProject.name,
-  ]);
 
   const builtinParams: Record<string, unknown> = {
     project: opts.destProject.id,

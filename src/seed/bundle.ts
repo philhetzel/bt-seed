@@ -1,6 +1,8 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Ajv } from "ajv";
+import ajvFormats from "ajv-formats";
+import type { FormatsPluginOptions } from "ajv-formats";
 
 import bundleSchema from "../schema/bundle.schema.json" with { type: "json" };
 import type { BraintrustProject } from "../api/client.js";
@@ -73,6 +75,7 @@ export interface SeedBundle {
 }
 
 const ajv = new Ajv({ allErrors: true, strict: false });
+(ajvFormats as unknown as (ajv: Ajv, opts?: FormatsPluginOptions) => Ajv)(ajv);
 const validateCompiled = ajv.compile(bundleSchema);
 
 export function validateBundle(bundle: unknown): { valid: boolean; errors: string[] } {
